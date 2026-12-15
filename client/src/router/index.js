@@ -18,6 +18,7 @@ const routes = [
       { path: 'courses/:name/files', name: 'FileManager', component: () => import('../views/FileManager.vue') },
       { path: 'pages', name: 'PageList', component: () => import('../views/PageList.vue') },
       { path: 'pages/:name/edit', name: 'PageEditor', component: () => import('../views/PageEditor.vue') },
+      { path: 'history', name: 'HistoryList', component: () => import('../views/HistoryList.vue') },
     ],
   },
 ];

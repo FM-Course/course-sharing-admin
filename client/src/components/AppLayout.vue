@@ -39,7 +39,7 @@ import { NLayout, NLayoutSider, NLayoutHeader, NLayoutContent, NMenu, NButton, N
 import { useAuthStore } from '../stores/auth.js';
 import { useChangesStore } from '../stores/changes.js';
 import api from '../api/index.js';
-import { SpeedometerOutline, BookOutline, DocumentTextOutline } from '@vicons/ionicons5';
+import { SpeedometerOutline, BookOutline, DocumentTextOutline, ListOutline } from '@vicons/ionicons5';
 
 const router = useRouter();
 const route = useRoute();
@@ -57,11 +57,13 @@ const menuOptions = [
   { label: '仪表盘', key: 'dashboard', icon: renderIcon(SpeedometerOutline) },
   { label: '课程列表', key: 'courses', icon: renderIcon(BookOutline) },
   { label: '页面管理', key: 'pages', icon: renderIcon(DocumentTextOutline) },
+  { label: '内容变更记录', key: 'history', icon: renderIcon(ListOutline) },
 ];
 
 const activeMenu = computed(() => {
   if (route.path.startsWith('/courses')) return 'courses';
   if (route.path.startsWith('/pages')) return 'pages';
+  if (route.path.startsWith('/history')) return 'history';
   return 'dashboard';
 });
 
@@ -69,6 +71,7 @@ function handleMenu(key) {
   if (key === 'dashboard') router.push('/');
   if (key === 'courses') router.push('/courses');
   if (key === 'pages') router.push('/pages');
+  if (key === 'history') router.push('/history');
 }
 
 async function handleUpdate() {
