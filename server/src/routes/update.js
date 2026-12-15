@@ -17,6 +17,9 @@ updateRoutes.post('/', async (req, res) => {
     if (result.running) {
       return res.status(409).json({ ok: false, error: '更新正在进行中' });
     }
+    if (result.error) {
+      return res.status(500).json({ ok: false, error: result.error, step: result.step });
+    }
     res.json({ ok: true, ...result });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message });

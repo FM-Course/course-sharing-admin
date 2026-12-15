@@ -90,7 +90,7 @@ const newName = ref('');
 async function refreshTree() {
   loading.value = true;
   try {
-    const res = await api.get(`/courses/${courseName.value}`);
+    const res = await api.get(`/courses/${encodeURIComponent(courseName.value)}`);
     fileTree.value = res.data.data.fileTree || [];
   } catch (e) {
     message.error('加载文件树失败');
@@ -101,9 +101,11 @@ async function refreshTree() {
 
 function handleTreeSelect(item) {
   selectedItem.value = item;
-  if (!item.isLeaf) {
-    currentPath.value = item.key || '';
-  }
+  const itemPath = item.key || item.path || item.name || '';
+  const isFile = item.isLeaf === true || item.type === 'file';
+  currentPath.value = isFile
+    ? itemPath.split('/').slice(0, -1).join('/')
+    : itemPath;
 }
 
 function showMkdir() {
@@ -114,7 +116,7 @@ function showMkdir() {
 async function handleMkdir() {
   if (!newDirName.value.trim()) return;
   try {
-    await api.post(`/courses/${courseName.value}/files/mkdir`, {
+    await api.post(`/courses/${encodeURIComponent(courseName.value)}/files/mkdir`, {
       path: currentPath.value ? `${currentPath.value}/${newDirName.value}` : newDirName.value,
     });
     message.success('文件夹已创建');
@@ -133,12 +135,16 @@ function showRename() {
 
 async function handleRename() {
   if (!selectedItem.value || !newName.value.trim()) return;
-  const oldPath = selectedItem.value.key || selectedItem.value.name;
+  const oldPath = selectedItem.value.key || selectedItem.value.path || selectedItem.value.name;
   const parent = oldPath.split('/').slice(0, -1).join('/');
   const newPath = parent ? `${parent}/${newName.value}` : newName.value;
+  const wasDirectory = !(selectedItem.value.isLeaf === true || selectedItem.value.type === 'file');
   try {
-    await api.put(`/courses/${courseName.value}/files/rename`, { oldPath, newPath });
+    await api.put(`/courses/${encodeURIComponent(courseName.value)}/files/rename`, { oldPath, newPath });
     message.success('已重命名');
+    if (wasDirectory && (currentPath.value === oldPath || currentPath.value.startsWith(`${oldPath}/`))) {
+      currentPath.value = `${newPath}${currentPath.value.slice(oldPath.length)}`;
+    }
     renameModal.value = false;
     selectedItem.value = null;
     refreshTree();
@@ -149,10 +155,13 @@ async function handleRename() {
 
 async function handleDelete() {
   if (!selectedItem.value) return;
-  const path = selectedItem.value.key || selectedItem.value.name;
+  const path = selectedItem.value.key || selectedItem.value.path || selectedItem.value.name;
   try {
-    await api.delete(`/courses/${courseName.value}/files?path=${encodeURIComponent(path)}`);
+    await api.delete(`/courses/${encodeURIComponent(courseName.value)}/files?path=${encodeURIComponent(path)}`);
     message.success('已删除');
+    if (currentPath.value === path || currentPath.value.startsWith(`${path}/`)) {
+      currentPath.value = '';
+    }
     selectedItem.value = null;
     refreshTree();
   } catch (e) {

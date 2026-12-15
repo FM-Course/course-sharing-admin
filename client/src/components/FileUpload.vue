@@ -30,7 +30,8 @@ const props = defineProps({
 const emit = defineEmits(['update:show', 'uploaded']);
 
 const uploadUrl = computed(() => {
-  const base = `/api/courses/${encodeURIComponent(props.courseName)}/files/upload`;
+  const apiBase = `${import.meta.env.BASE_URL}api`.replace(/\/+$/, '');
+  const base = `${apiBase}/courses/${encodeURIComponent(props.courseName)}/files/upload`;
   return props.currentPath ? `${base}?path=${encodeURIComponent(props.currentPath)}` : base;
 });
 

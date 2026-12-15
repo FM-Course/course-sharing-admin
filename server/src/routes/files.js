@@ -3,8 +3,12 @@ import multer from 'multer';
 import { requireAuth } from '../middleware/auth.js';
 import * as fileService from '../services/file.js';
 import { prepackageAfterFileChange } from '../services/prepackage.js';
+import { config } from '../config.js';
 
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: config.uploadMaxSize }
+});
 
 export const fileRoutes = Router();
 
@@ -47,4 +51,11 @@ fileRoutes.delete('/:name/files', (req, res) => {
   if (result.error) return res.status(result.status).json({ ok: false, error: result.error });
   prepackageAfterFileChange(req.params.name, req.query.path || '');
   res.json({ ok: true });
+});
+
+fileRoutes.use((err, req, res, next) => {
+  if (err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ ok: false, error: '文件大小超过上传限制' });
+  }
+  next(err);
 });

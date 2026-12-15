@@ -18,10 +18,11 @@
 <script setup>
 import { ref, onMounted, h } from 'vue';
 import { useRouter } from 'vue-router';
-import { NDataTable, NButton, NPopconfirm } from 'naive-ui';
+import { NDataTable, NButton, NPopconfirm, useMessage } from 'naive-ui';
 import api from '../api/index.js';
 
 const router = useRouter();
+const message = useMessage();
 const courses = ref([]);
 const loading = ref(true);
 
@@ -69,10 +70,11 @@ async function fetchCourses() {
 
 async function handleDelete(name) {
   try {
-    await api.delete(`/courses/${name}`);
+    await api.delete(`/courses/${encodeURIComponent(name)}`);
+    message.success('课程已删除');
     fetchCourses();
   } catch (e) {
-    console.error(e);
+    message.error(e.response?.data?.error || '删除失败');
   }
 }
 

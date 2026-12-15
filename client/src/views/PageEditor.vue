@@ -42,7 +42,7 @@ const saving = ref(false);
 
 onMounted(async () => {
   try {
-    const res = await api.get(`/pages/${route.params.name}`);
+    const res = await api.get(`/pages/${encodeURIComponent(route.params.name)}`);
     pageTitle.value = res.data.data.title;
     content.value = res.data.data.content;
   } catch (e) {
@@ -53,7 +53,7 @@ onMounted(async () => {
 async function handleSave() {
   saving.value = true;
   try {
-    await api.put(`/pages/${route.params.name}`, { content: content.value });
+    await api.put(`/pages/${encodeURIComponent(route.params.name)}`, { content: content.value });
     message.success('页面已保存');
   } catch (e) {
     message.error(e.response?.data?.error || '保存失败');

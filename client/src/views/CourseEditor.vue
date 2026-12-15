@@ -35,7 +35,7 @@ function handleZipFile(file) {
 onMounted(async () => {
   if (isEdit.value) {
     try {
-      const res = await api.get(`/courses/${route.params.name}`);
+      const res = await api.get(`/courses/${encodeURIComponent(route.params.name)}`);
       courseData.value = res.data.data;
     } catch (e) {
       message.error('加载课程失败');
@@ -55,8 +55,9 @@ async function handleSubmit(formData) {
       if (formData.grade) {
         payload.grade = parseInt(formData.grade);
       }
-      await api.put(`/courses/${route.params.name}`, payload);
-      await api.put(`/courses/${route.params.name}/readme`, { content: formData.comment });
+      const encodedName = encodeURIComponent(route.params.name);
+      await api.put(`/courses/${encodedName}`, payload);
+      await api.put(`/courses/${encodedName}/readme`, { content: formData.comment });
       message.success('课程已更新');
     } else {
       const fd = new FormData();

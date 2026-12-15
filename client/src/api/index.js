@@ -9,7 +9,9 @@ const api = axios.create({
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    const requestUrl = err.config?.url || '';
+    const isLoginRequest = requestUrl.endsWith('/auth/login');
+    if (err.response?.status === 401 && !isLoginRequest) {
       const auth = useAuthStore();
       auth.saveRedirect();
       auth.logout();

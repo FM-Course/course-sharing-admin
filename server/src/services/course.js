@@ -134,6 +134,9 @@ export function createCourse({ name, title, code, category, grade, comment, zipB
   if (!name || !title || !code) {
     return { error: '课程名称、标题和代码为必填项', status: 422 };
   }
+  if (name.trim() === '' || name === '.' || name === '..' || name.includes('/') || name.includes('\\') || name.includes('..')) {
+    return { error: '课程名称包含非法字符', status: 422 };
+  }
   if (!VALID_CATEGORIES.includes(category)) {
     return { error: `无效的课程分类: ${category}`, status: 422 };
   }

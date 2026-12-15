@@ -146,6 +146,9 @@ export function uploadFile(courseName, dirPath, file) {
   let before = null;
   if (fs.existsSync(destPath)) {
     const stat = fs.statSync(destPath);
+    if (stat.isDirectory()) {
+      return { error: '同名文件夹已存在', status: 409 };
+    }
     before = {
       path: itemPath,
       size: stat.size,

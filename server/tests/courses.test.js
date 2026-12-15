@@ -125,6 +125,18 @@ describe('POST /api/courses with ZIP', () => {
     expect(fs.existsSync(nestedDir)).toBe(false);
   });
 
+  it('should reject course names containing path separators or traversal', async () => {
+    const app = createApp();
+    for (const name of ['../escape', 'bad/name', 'bad\\name', '..']) {
+      const res = await request(app)
+        .post('/api/courses')
+        .send({ name, title: 'Bad Name', code: 'BAD1', category: 'Other' });
+      expect(res.status).toBe(422);
+      expect(res.body.ok).toBe(false);
+      expect(res.body.error).toContain('非法字符');
+    }
+  });
+
   it('should create course without ZIP file', async () => {
     const app = createApp();
     const res = await request(app)
