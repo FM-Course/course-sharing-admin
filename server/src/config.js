@@ -20,7 +20,7 @@ export const config = {
   sessionSecret: process.env.SESSION_SECRET || 'coursesharing-admin-secret',
   contentDir: resolveServerRelative(process.env.CONTENT_DIR, '../../content'),
   prepackedDir: resolveServerRelative(process.env.PREPACKED_DIR, '../../prepacked'),
-  manifestPath: resolveServerRelative(process.env.MANIFEST_PATH, '../../frontend/docs/.vitepress/public/manifest.json'),
+  manifestPath: resolveServerRelative(process.env.MANIFEST_PATH, '../../build-data/manifest.json'),
   uploadMaxSize: parseInt(process.env.UPLOAD_MAX_SIZE || '209715200', 10),
   uploadAllowTypes: process.env.UPLOAD_ALLOW_TYPES || '*',
 };

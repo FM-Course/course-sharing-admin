@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '../../../..');
-const MANIFEST_PATH = path.join(PROJECT_ROOT, 'frontend/docs/.vitepress/public/manifest.json');
+const MANIFEST_PATH = path.join(PROJECT_ROOT, 'build-data/manifest.json');
 const PAGES_HASH_PATH = path.join(__dirname, '..', '.pages-hash');
 const DOCS_DIR = path.join(PROJECT_ROOT, 'frontend/docs');
 const PAGE_FILES = ['index.md', 'guide/index.md', 'contribute/index.md', 'thanks/index.md'];
