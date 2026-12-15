@@ -1,0 +1,26 @@
+import dotenv from 'dotenv';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// admin/server 目录，.env 中的相对路径均以此为基准
+const SERVER_ROOT = path.resolve(__dirname, '..');
+
+dotenv.config({ path: path.join(SERVER_ROOT, '.env') });
+
+export function resolveServerRelative(target, fallback) {
+  const value = target || fallback;
+  if (!value) return undefined;
+  return path.isAbsolute(value) ? value : path.resolve(SERVER_ROOT, value);
+}
+
+export const config = {
+  port: parseInt(process.env.PORT || '3001', 10),
+  adminPassword: process.env.ADMIN_PASSWORD || 'admin',
+  sessionSecret: process.env.SESSION_SECRET || 'coursesharing-admin-secret',
+  contentDir: resolveServerRelative(process.env.CONTENT_DIR, '../../content'),
+  prepackedDir: resolveServerRelative(process.env.PREPACKED_DIR, '../../prepacked'),
+  manifestPath: resolveServerRelative(process.env.MANIFEST_PATH, '../../frontend/docs/.vitepress/public/manifest.json'),
+  uploadMaxSize: parseInt(process.env.UPLOAD_MAX_SIZE || '209715200', 10),
+  uploadAllowTypes: process.env.UPLOAD_ALLOW_TYPES || '*',
+};
