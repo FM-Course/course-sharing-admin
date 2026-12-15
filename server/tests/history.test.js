@@ -12,6 +12,7 @@ import { historyRoutes } from '../src/routes/history.js';
 let testDir;
 let originalContentDir;
 let originalBuildDataDir;
+let originalPrepackedDir;
 
 function createApp() {
   const app = express();
@@ -45,8 +46,10 @@ describe('admin content history', () => {
     fs.mkdirSync(path.join(testDir, 'content'), { recursive: true });
     originalContentDir = process.env.CONTENT_DIR;
     originalBuildDataDir = process.env.BUILD_DATA_DIR;
+    originalPrepackedDir = process.env.PREPACKED_DIR;
     process.env.CONTENT_DIR = path.join(testDir, 'content');
     process.env.BUILD_DATA_DIR = path.join(testDir, 'build-data');
+    process.env.PREPACKED_DIR = path.join(testDir, 'prepacked');
   });
 
   afterAll(() => {
@@ -54,6 +57,8 @@ describe('admin content history', () => {
     process.env.CONTENT_DIR = originalContentDir;
     if (originalBuildDataDir === undefined) delete process.env.BUILD_DATA_DIR;
     else process.env.BUILD_DATA_DIR = originalBuildDataDir;
+    if (originalPrepackedDir === undefined) delete process.env.PREPACKED_DIR;
+    else process.env.PREPACKED_DIR = originalPrepackedDir;
   });
 
   it('records history events for course and file mutations', async () => {
