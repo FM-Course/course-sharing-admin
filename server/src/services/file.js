@@ -168,11 +168,67 @@ export function uploadFile(courseName, dirPath, file) {
   return { success: true, status: 201 };
 }
 
+function normalizeZipEntryName(entryName) {
+  return String(entryName || '')
+    .replace(/^\.\/+/, '')
+    .replace(/^\/+/, '');
+}
+
+function isIgnoredZipEntry(entryName) {
+  if (entryName.startsWith('__MACOSX/') || entryName.startsWith('__MACOSX\\')) return true;
+  const basename = entryName.split('/').pop();
+  return basename === '.DS_Store' || basename === 'Thumbs.db' || basename === 'README.md';
+}
+
+/**
+ * 校验 ZIP 结构：拒绝所有有效文件都位于同一个顶层文件夹内的压缩包，
+ * 这种结构解压到 content/<课程名>/ 下会形成 <课程名>/<课程名>/ 嵌套。
+ */
+export function validateZipStructure(zipBuffer) {
+  let zip;
+  try {
+    zip = new AdmZip(zipBuffer);
+  } catch {
+    return { error: '无法解压此压缩包', status: 422 };
+  }
+
+  const validEntries = [];
+  for (const entry of zip.getEntries()) {
+    if (entry.isDirectory) continue;
+    const entryName = normalizeZipEntryName(entry.entryName);
+    if (!entryName || isIgnoredZipEntry(entryName)) continue;
+    validEntries.push(entryName);
+  }
+
+  if (validEntries.length === 0) {
+    return { error: '压缩包中没有可导入的文件', status: 422 };
+  }
+
+  const topLevelEntries = new Set(validEntries.map(name => name.split('/')[0]));
+  if (topLevelEntries.size === 1) {
+    const [onlyRoot] = topLevelEntries;
+    const hasNestedEntries = validEntries.some(name => name.includes('/'));
+    if (hasNestedEntries) {
+      return {
+        error: `压缩包结构不正确：所有文件都位于单个顶层文件夹“${onlyRoot}/”内，解压后会形成 <课程名>/<课程名>/ 嵌套。请进入该文件夹，选中里面的内容文件夹或文件后重新压缩（不要压缩整个外层文件夹）。`,
+        status: 422
+      };
+    }
+  }
+
+  return { success: true };
+}
+
 export function extractZip(courseName, zipBuffer) {
   const contentDir = getContentDir();
   const courseDir = resolveSafe(contentDir, courseName);
   if (!courseDir || !fs.existsSync(courseDir)) {
     return { error: '课程不存在', status: 404 };
+  }
+
+  const validation = validateZipStructure(zipBuffer);
+  if (validation.error) {
+    return validation;
   }
 
   const warnings = [];
@@ -189,12 +245,9 @@ export function extractZip(courseName, zipBuffer) {
   for (const entry of entries) {
     if (entry.isDirectory) continue;
 
-    const entryName = entry.entryName;
-
-    if (entryName.startsWith('__MACOSX/') || entryName.startsWith('__MACOSX\\')) continue;
-    const basename = entryName.split('/').pop();
-    if (basename === '.DS_Store' || basename === 'Thumbs.db') continue;
-    if (basename === 'README.md') continue;
+    const entryName = normalizeZipEntryName(entry.entryName);
+    if (!entryName) continue;
+    if (isIgnoredZipEntry(entryName)) continue;
 
     if (entryName.includes('..') || entryName.includes('\\')) {
       warnings.push(`跳过潜在路径穿越: ${entryName}`);

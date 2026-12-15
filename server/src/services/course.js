@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { resolveSafe } from '../utils/path.js';
 import { readReadme, writeReadme, createReadme } from './readme.js';
-import { extractZip } from './file.js';
+import { extractZip, validateZipStructure } from './file.js';
 import { config, resolveServerRelative } from '../config.js';
 import { recordChange, hashString } from './history.js';
 
@@ -81,19 +81,21 @@ function compareRank(a, b) {
   return 0;
 }
 
-function buildTree(dir) {
+function buildTree(dir, prefix = '') {
   const result = [];
   if (!fs.existsSync(dir)) return result;
   const items = fs.readdirSync(dir, { withFileTypes: true });
   const folders = items.filter(i => i.isDirectory()).sort((a, b) => a.name.localeCompare(b.name));
   const files = items.filter(i => i.isFile()).sort((a, b) => a.name.localeCompare(b.name));
+  const buildPath = (name) => (prefix ? `${prefix}/${name}` : name);
 
   for (const f of folders) {
+    const itemPath = buildPath(f.name);
     result.push({
       name: f.name,
       type: 'directory',
-      path: f.name,
-      children: buildTree(path.join(dir, f.name)),
+      path: itemPath,
+      children: buildTree(path.join(dir, f.name), itemPath),
     });
   }
   for (const f of files) {
@@ -103,7 +105,7 @@ function buildTree(dir) {
       result.push({
         name: f.name,
         type: 'file',
-        path: f.name,
+        path: buildPath(f.name),
         size: fs.statSync(fullPath).size,
       });
     } catch { /* skip */ }
@@ -145,6 +147,13 @@ export function createCourse({ name, title, code, category, grade, comment, zipB
   const courseDir = path.join(contentDir, name);
   if (fs.existsSync(courseDir)) {
     return { error: '课程目录已存在', status: 409 };
+  }
+
+  if (zipBuffer) {
+    const zipValidation = validateZipStructure(zipBuffer);
+    if (zipValidation.error) {
+      return zipValidation;
+    }
   }
 
   fs.mkdirSync(courseDir, { recursive: true });

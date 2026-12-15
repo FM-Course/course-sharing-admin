@@ -6,6 +6,7 @@ import path from 'path';
 import fs from 'fs';
 import AdmZip from 'adm-zip';
 import { courseRoutes } from '../src/routes/courses.js';
+import { fileRoutes } from '../src/routes/files.js';
 import { setupTestDir, cleanupTestDir } from './helpers/setup.js';
 
 let testDir;
@@ -25,6 +26,7 @@ function createApp() {
     next();
   });
   app.use('/api/courses', courseRoutes);
+  app.use('/api/courses', fileRoutes);
   return app;
 }
 
@@ -69,6 +71,58 @@ describe('POST /api/courses with ZIP', () => {
     const courseDir = path.join(testDir, 'zip-course');
     expect(fs.existsSync(path.join(courseDir, 'slides', 'week1.pdf'))).toBe(true);
     expect(fs.existsSync(path.join(courseDir, 'assignments', 'hw1.pdf'))).toBe(true);
+  });
+
+  it('should reject ZIP with a single top-level folder and not create course', async () => {
+    const zip = new AdmZip();
+    zip.addFile('Advanced Numerical Method/Slides-25fall/week1.pdf', Buffer.from('slide'));
+    zip.addFile('Advanced Numerical Method/Assignments-25fall/hw1.pdf', Buffer.from('hw'));
+
+    const app = createApp();
+    const res = await request(app)
+      .post('/api/courses')
+      .field('name', 'Advanced-Numerical-Method')
+      .field('title', 'Advanced Numerical Method')
+      .field('code', 'ANM100')
+      .field('category', 'ME')
+      .field('grade', '3')
+      .field('comment', '')
+      .attach('zipfile', zip.toBuffer(), 'materials.zip');
+
+    expect(res.status).toBe(422);
+    expect(res.body.ok).toBe(false);
+    expect(res.body.error).toContain('单个顶层文件夹');
+    expect(fs.existsSync(path.join(testDir, 'Advanced-Numerical-Method'))).toBe(false);
+  });
+
+  it('should return full nested paths in file tree and delete nested folder', async () => {
+    const nestedDir = path.join(testDir, 'nested-path-course', 'Homework', 'Homework 1', '.vscode');
+    fs.mkdirSync(nestedDir, { recursive: true });
+    fs.writeFileSync(path.join(nestedDir, 'settings.json'), '{}');
+
+    const app = createApp();
+    let res = await request(app).get('/api/courses/nested-path-course');
+    expect(res.status).toBe(200);
+
+    const findNode = (nodes, name) => {
+      for (const node of nodes) {
+        if (node.name === name) return node;
+        if (node.children) {
+          const found = findNode(node.children, name);
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    const vscodeNode = findNode(res.body.data.fileTree, '.vscode');
+    expect(vscodeNode).toBeTruthy();
+    expect(vscodeNode.path).toBe('Homework/Homework 1/.vscode');
+
+    res = await request(app)
+      .delete('/api/courses/nested-path-course/files')
+      .query({ path: vscodeNode.path });
+    expect(res.status).toBe(200);
+    expect(fs.existsSync(nestedDir)).toBe(false);
   });
 
   it('should create course without ZIP file', async () => {

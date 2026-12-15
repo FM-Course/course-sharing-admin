@@ -22,15 +22,22 @@
       />
     </n-form-item>
     <n-form-item v-if="!isEdit" label="导入资料">
-      <n-upload
-        accept=".zip"
-        :max="1"
-        :default-file-list="zipFileList"
-        @change="handleZipChange"
-      >
-        <n-button>选择 ZIP 文件（可选）</n-button>
-      </n-upload>
-      <span class="hint">支持上传 ZIP 压缩包批量导入课程资料，最大 500MB</span>
+      <div class="zip-upload-area">
+        <n-alert type="warning" title="压缩包格式要求">
+          <div>请不要压缩整个外层课程文件夹。正确做法：进入课程资料文件夹，选中里面的子文件夹或文件后直接压缩。</div>
+          <div>错误示例：压缩“Advanced Numerical Method/”整个文件夹，解压后会变成 <code>&lt;课程名&gt;/&lt;课程名&gt;/</code> 嵌套，系统会拒绝该压缩包。</div>
+          <div>内容文件夹命名规范：<strong>内容类型-年份学期</strong>，例如 <code>Slides-25fall</code>、<code>Assignments-24fall</code>、<code>Notes-25fall</code>。</div>
+        </n-alert>
+        <n-upload
+          accept=".zip"
+          :max="1"
+          :default-file-list="zipFileList"
+          @change="handleZipChange"
+        >
+          <n-button>选择 ZIP 文件（可选）</n-button>
+        </n-upload>
+        <span class="hint">支持上传 ZIP 压缩包批量导入课程资料，最大 500MB；仅包含单个顶层文件夹的压缩包将被拒绝</span>
+      </div>
     </n-form-item>
     <n-form-item>
       <n-space>
@@ -43,7 +50,7 @@
 
 <script setup>
 import { ref, watch } from 'vue';
-import { NForm, NFormItem, NInput, NSelect, NButton, NSpace, NUpload } from 'naive-ui';
+import { NAlert, NForm, NFormItem, NInput, NSelect, NButton, NSpace, NUpload } from 'naive-ui';
 
 const props = defineProps({
   initialData: { type: Object, default: () => ({}) },
@@ -112,5 +119,7 @@ function handleSubmit() {
 </script>
 
 <style scoped>
-.hint { font-size: 12px; color: #999; margin-left: 8px; }
+.hint { font-size: 12px; color: #999; margin-left: 8px; display: block; margin-top: 8px; }
+.zip-upload-area { width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.zip-upload-area code { padding: 1px 4px; border-radius: 3px; background: rgba(0, 0, 0, 0.06); }
 </style>

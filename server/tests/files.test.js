@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import path from 'path';
 import fs from 'fs';
 import AdmZip from 'adm-zip';
-import { extractZip } from '../src/services/file.js';
+import { extractZip, validateZipStructure } from '../src/services/file.js';
 import { setupTestDir, cleanupTestDir } from './helpers/setup.js';
 import { createCourse } from '../src/services/course.js';
 
@@ -97,6 +97,32 @@ describe('extractZip', () => {
     expect(fs.existsSync(path.join(courseDir, 'escape.txt'))).toBe(true);
     expect(fs.existsSync(path.join(courseDir, 'escape2.txt'))).toBe(true);
     expect(fs.existsSync(path.join(courseDir, 'safe.txt'))).toBe(true);
+  });
+
+  it('should reject ZIP whose files are all inside one top-level folder', () => {
+    const zip = new AdmZip();
+    zip.addFile('Advanced Numerical Method/Slides-25fall/week1.pdf', Buffer.from('slide'));
+    zip.addFile('Advanced Numerical Method/Notes-25fall/note.pdf', Buffer.from('note'));
+    // README.md and macOS metadata should be ignored when determining structure
+    zip.addFile('README.md', Buffer.from('readme'));
+    zip.addFile('__MACOSX/._week1.pdf', Buffer.from('meta'));
+
+    const validation = validateZipStructure(zip.toBuffer());
+    expect(validation.error).toContain('单个顶层文件夹');
+    expect(validation.status).toBe(422);
+
+    createCourse({ name: 'zip-single-folder', title: 'ZIP Single Folder', code: 'ZIP105', category: 'ME', rank: '2.0.0' });
+    const result = extractZip('zip-single-folder', zip.toBuffer());
+    expect(result.error).toContain('单个顶层文件夹');
+    const courseDir = path.join(testDir, 'zip-single-folder');
+    expect(fs.existsSync(path.join(courseDir, 'Advanced Numerical Method'))).toBe(false);
+  });
+
+  it('should accept ZIP with multiple top-level content folders', () => {
+    const zip = new AdmZip();
+    zip.addFile('Slides-25fall/week1.pdf', Buffer.from('slide'));
+    zip.addFile('Assignments-25fall/hw1.pdf', Buffer.from('hw'));
+    expect(validateZipStructure(zip.toBuffer()).success).toBe(true);
   });
 
   it('should return error for non-existent course', () => {
