@@ -3,6 +3,7 @@ import path from 'path';
 import AdmZip from 'adm-zip';
 import { resolveSafe } from '../utils/path.js';
 import { getContentDir } from './course.js';
+import { recordChange, sha256 } from './history.js';
 
 export function listFiles(courseName, subpath = '') {
   const contentDir = getContentDir();
@@ -34,6 +35,27 @@ export function listFiles(courseName, subpath = '') {
   return { data: result };
 }
 
+function describeItem(target, itemPath) {
+  const stat = fs.statSync(target);
+  if (stat.isDirectory()) {
+    let fileCount = 0;
+    let totalSize = 0;
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.isFile()) {
+          fileCount++;
+          totalSize += fs.statSync(full).size;
+        }
+      }
+    };
+    walk(target);
+    return { path: itemPath, itemType: 'directory', fileCount, totalSize };
+  }
+  return { path: itemPath, itemType: 'file', size: stat.size };
+}
+
 export function mkdir(courseName, dirPath) {
   const contentDir = getContentDir();
   const courseDir = resolveSafe(contentDir, courseName);
@@ -44,6 +66,14 @@ export function mkdir(courseName, dirPath) {
   if (fs.existsSync(newDir)) return { error: '目录已存在', status: 409 };
 
   fs.mkdirSync(newDir, { recursive: true });
+  recordChange({
+    action: 'folder_created',
+    course: courseName,
+    path: dirPath,
+    targetType: 'folder',
+    before: null,
+    after: { path: dirPath, itemType: 'directory' }
+  });
   return { success: true, status: 201 };
 }
 
@@ -56,7 +86,16 @@ export function deleteItem(courseName, itemPath) {
   if (!target || target === courseDir) return { error: '禁止访问', status: 403 };
   if (!fs.existsSync(target)) return { error: '文件/目录不存在', status: 404 };
 
+  const before = describeItem(target, itemPath);
   fs.rmSync(target, { recursive: true });
+  recordChange({
+    action: before.itemType === 'directory' ? 'folder_deleted' : 'file_deleted',
+    course: courseName,
+    path: itemPath,
+    targetType: before.itemType === 'directory' ? 'folder' : 'file',
+    before,
+    after: null
+  });
   return { success: true, status: 200 };
 }
 
@@ -73,7 +112,18 @@ export function renameItem(courseName, oldPath, newPath) {
   if (!newTarget || newTarget === courseDir) return { error: '禁止访问', status: 403 };
   if (fs.existsSync(newTarget)) return { error: '目标已存在', status: 409 };
 
+  const oldStat = fs.statSync(oldTarget);
+  const itemType = oldStat.isDirectory() ? 'directory' : 'file';
   fs.renameSync(oldTarget, newTarget);
+  recordChange({
+    action: itemType === 'directory' ? 'folder_renamed' : 'file_renamed',
+    course: courseName,
+    path: newPath,
+    targetType: itemType === 'directory' ? 'folder' : 'file',
+    before: { path: oldPath, itemType },
+    after: { path: newPath, itemType },
+    details: { oldPath, newPath }
+  });
   return { success: true, status: 200 };
 }
 
@@ -92,7 +142,29 @@ export function uploadFile(courseName, dirPath, file) {
   }
 
   const destPath = path.join(targetDir, file.originalname);
+  const itemPath = dirPath ? `${dirPath}/${file.originalname}` : file.originalname;
+  let before = null;
+  if (fs.existsSync(destPath)) {
+    const stat = fs.statSync(destPath);
+    before = {
+      path: itemPath,
+      size: stat.size,
+      hash: sha256(fs.readFileSync(destPath))
+    };
+  }
   fs.writeFileSync(destPath, file.buffer);
+  recordChange({
+    action: before ? 'file_overwritten' : 'file_uploaded',
+    course: courseName,
+    path: itemPath,
+    targetType: 'file',
+    before,
+    after: {
+      path: itemPath,
+      size: file.buffer.length,
+      hash: sha256(file.buffer)
+    }
+  });
   return { success: true, status: 201 };
 }
 

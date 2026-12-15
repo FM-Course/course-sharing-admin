@@ -14,13 +14,20 @@ export function resolveServerRelative(target, fallback) {
   return path.isAbsolute(value) ? value : path.resolve(SERVER_ROOT, value);
 }
 
+const buildDataDir = resolveServerRelative(process.env.BUILD_DATA_DIR, '../../build-data');
+
 export const config = {
   port: parseInt(process.env.PORT || '3001', 10),
   adminPassword: process.env.ADMIN_PASSWORD || 'admin',
   sessionSecret: process.env.SESSION_SECRET || 'coursesharing-admin-secret',
   contentDir: resolveServerRelative(process.env.CONTENT_DIR, '../../content'),
   prepackedDir: resolveServerRelative(process.env.PREPACKED_DIR, '../../prepacked'),
-  manifestPath: resolveServerRelative(process.env.MANIFEST_PATH, '../../build-data/manifest.json'),
+  buildDataDir,
+  stateDir: path.join(buildDataDir, 'state'),
+  stateIndexPath: path.join(buildDataDir, 'state', 'index.json'),
+  stateCoursesDir: path.join(buildDataDir, 'state', 'courses'),
+  prepackedStatePath: path.join(buildDataDir, 'state', 'prepacked.json'),
+  eventsDir: path.join(buildDataDir, 'events'),
   uploadMaxSize: parseInt(process.env.UPLOAD_MAX_SIZE || '209715200', 10),
   uploadAllowTypes: process.env.UPLOAD_ALLOW_TYPES || '*',
 };

@@ -8,17 +8,22 @@ import { createCourse } from '../src/services/course.js';
 
 let testDir;
 let originalContentDir;
+let originalBuildDataDir;
 
 describe('extractZip', () => {
   beforeAll(() => {
     testDir = setupTestDir();
     originalContentDir = process.env.CONTENT_DIR;
+    originalBuildDataDir = process.env.BUILD_DATA_DIR;
+    process.env.BUILD_DATA_DIR = path.join(testDir, 'build-data');
     process.env.CONTENT_DIR = testDir;
   });
 
   afterAll(() => {
     cleanupTestDir();
     process.env.CONTENT_DIR = originalContentDir;
+    if (originalBuildDataDir === undefined) delete process.env.BUILD_DATA_DIR;
+    else process.env.BUILD_DATA_DIR = originalBuildDataDir;
   });
 
   it('should extract files from a valid ZIP', () => {

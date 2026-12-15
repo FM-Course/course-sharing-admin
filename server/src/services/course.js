@@ -4,6 +4,7 @@ import { resolveSafe } from '../utils/path.js';
 import { readReadme, writeReadme, createReadme } from './readme.js';
 import { extractZip } from './file.js';
 import { config, resolveServerRelative } from '../config.js';
+import { recordChange, hashString } from './history.js';
 
 const VALID_CATEGORIES = ['MR', 'ME', 'FE', 'GE', 'UC', 'Other'];
 
@@ -149,8 +150,31 @@ export function createCourse({ name, title, code, category, grade, comment, zipB
   fs.mkdirSync(courseDir, { recursive: true });
   createReadme(courseDir, { title, code, category, rank, comment: comment || '' });
 
+  let extractResult = null;
   if (zipBuffer) {
-    const extractResult = extractZip(name, zipBuffer);
+    extractResult = extractZip(name, zipBuffer);
+  }
+
+  const after = {
+    name,
+    title,
+    code,
+    category,
+    rank,
+    comment: comment || '',
+    fileCount: countFiles(courseDir),
+    zipExtracted: extractResult ? extractResult.extracted : null
+  };
+  recordChange({
+    action: 'course_created',
+    course: name,
+    path: name,
+    targetType: 'course',
+    before: null,
+    after
+  });
+
+  if (extractResult) {
     return {
       success: true,
       status: 201,
@@ -194,7 +218,16 @@ export function updateCourse(name, { title, code, category, grade }) {
     if (category !== undefined) merged.category = category;
   }
 
+  const beforeMeta = { ...existing.data };
   writeReadme(courseDir, merged, existing.content);
+  recordChange({
+    action: 'course_updated',
+    course: name,
+    path: name,
+    targetType: 'course',
+    before: beforeMeta,
+    after: { ...merged }
+  });
   return { success: true, status: 200, rank: merged.rank };
 }
 
@@ -204,7 +237,24 @@ export function deleteCourse(name) {
   if (!courseDir || !fs.existsSync(courseDir)) {
     return { error: '课程不存在', status: 404 };
   }
+  const readme = readReadme(courseDir);
+  const before = {
+    name,
+    title: readme.data.title,
+    code: readme.data.code,
+    category: readme.data.category,
+    rank: readme.data.rank,
+    fileCount: countFiles(courseDir)
+  };
   fs.rmSync(courseDir, { recursive: true });
+  recordChange({
+    action: 'course_deleted',
+    course: name,
+    path: name,
+    targetType: 'course',
+    before,
+    after: null
+  });
   return { success: true, status: 200 };
 }
 
@@ -215,6 +265,18 @@ export function updateCourseComment(name, content) {
     return { error: '课程不存在', status: 404 };
   }
   const existing = readReadme(courseDir);
+  const before = {
+    length: existing.content.length,
+    hash: hashString(existing.content)
+  };
   writeReadme(courseDir, existing.data, content);
+  recordChange({
+    action: 'course_readme_updated',
+    course: name,
+    path: 'README.md',
+    targetType: 'readme',
+    before,
+    after: { length: content.length, hash: hashString(content) }
+  });
   return { success: true, status: 200 };
 }

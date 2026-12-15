@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { recordChange, hashString } from './history.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '../../../..');
@@ -33,6 +34,15 @@ export function updatePage(name, content) {
   const page = PAGES.find(p => p.name === name);
   if (!page) return { error: '页面不存在', status: 404 };
   const filePath = path.join(DOCS_DIR, page.path);
+  const beforeContent = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
   fs.writeFileSync(filePath, content, 'utf8');
+  recordChange({
+    action: 'page_updated',
+    course: null,
+    path: page.path,
+    targetType: 'page',
+    before: { name, length: beforeContent.length, hash: hashString(beforeContent) },
+    after: { name, length: content.length, hash: hashString(content) }
+  });
   return { success: true };
 }

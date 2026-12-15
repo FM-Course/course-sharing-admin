@@ -10,6 +10,7 @@ import { setupTestDir, cleanupTestDir } from './helpers/setup.js';
 
 let testDir;
 let originalContentDir;
+let originalBuildDataDir;
 
 function createApp() {
   const app = express();
@@ -31,12 +32,16 @@ describe('POST /api/courses with ZIP', () => {
   beforeAll(() => {
     testDir = setupTestDir();
     originalContentDir = process.env.CONTENT_DIR;
+    originalBuildDataDir = process.env.BUILD_DATA_DIR;
+    process.env.BUILD_DATA_DIR = path.join(testDir, 'build-data');
     process.env.CONTENT_DIR = testDir;
   });
 
   afterAll(() => {
     cleanupTestDir();
     process.env.CONTENT_DIR = originalContentDir;
+    if (originalBuildDataDir === undefined) delete process.env.BUILD_DATA_DIR;
+    else process.env.BUILD_DATA_DIR = originalBuildDataDir;
   });
 
   it('should create course and extract ZIP files', async () => {

@@ -11,6 +11,7 @@ import { fileRoutes } from './routes/files.js';
 import { updateRoutes } from './routes/update.js';
 import { pageRoutes } from './routes/pages.js';
 import { statsRoutes } from './routes/stats.js';
+import { historyRoutes } from './routes/history.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SQLiteStore = ConnectSqlite3(session);
@@ -32,6 +33,7 @@ app.use('/api/courses', fileRoutes);
 app.use('/api/update', updateRoutes);
 app.use('/api/pages', pageRoutes);
 app.use('/api/stats', statsRoutes);
+app.use('/api/history', historyRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });

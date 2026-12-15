@@ -72,6 +72,7 @@ admin/
 | `POST /api/update` | 触发站点更新，body 可传 `{ force: true }` 强制重建 |
 | `GET /api/update/status` | 查询更新状态（running/currentStep/lastResult/lastTime） |
 | `GET /api/stats/daily?days=30` | 读取 `server/logs/{access,download}.log` 返回每日访问/下载统计 |
+| `GET /api/history?course=&action=&limit=&offset=` | 读取 `build-data/events/YYYY-MM.jsonl` 内容变更历史 |
 | `GET /health` | 服务健康检查（Express 自身，未经 Nginx 代理） |
 
 ### 关键设计
