@@ -3,6 +3,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { config } from '../config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '../../../..');
@@ -48,7 +49,13 @@ function storePagesHash(hash) {
 function execAsync(cmd, cwd) {
   return new Promise((resolve, reject) => {
     log(`执行: "${cmd}" cwd=${cwd}`);
-    const child = exec(cmd, { cwd, timeout: 5 * 60 * 1000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+    const childEnv = {
+      ...process.env,
+      BUILD_DATA_DIR: config.buildDataDir,
+      CONTENT_DIR: config.contentDir,
+      PREPACKED_DIR: config.prepackedDir
+    };
+    const child = exec(cmd, { cwd, env: childEnv, timeout: 5 * 60 * 1000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
       if (stdout) log(`stdout: ${stdout.slice(-500)}`);
       if (stderr) log(`stderr: ${stderr.slice(-500)}`);
       if (err) {
@@ -68,6 +75,16 @@ export function getUpdateStatus() {
 export async function runUpdate({ force = false } = {}) {
   if (updateState.running) {
     return { running: true };
+  }
+
+  if (!fs.existsSync(config.stateDir) || !fs.existsSync(config.stateCoursesDir)) {
+    updateState.lastResult = {
+      changed: false,
+      error: `构建状态目录不存在，请先执行 content:scan 或部署内容: ${config.stateCoursesDir}`,
+      step: 'preflight'
+    };
+    updateState.lastTime = new Date().toISOString();
+    return updateState.lastResult;
   }
 
   updateState.running = true;

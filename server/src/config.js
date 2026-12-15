@@ -14,14 +14,21 @@ export function resolveServerRelative(target, fallback) {
   return path.isAbsolute(value) ? value : path.resolve(SERVER_ROOT, value);
 }
 
+const contentDir = resolveServerRelative(process.env.CONTENT_DIR, '../../content');
+const prepackedDir = resolveServerRelative(process.env.PREPACKED_DIR, '../../prepacked');
 const buildDataDir = resolveServerRelative(process.env.BUILD_DATA_DIR, '../../build-data');
+
+// 把 .env 中的相对路径规范化为绝对路径，避免子进程（content:scan 等）基于错误 cwd 解析
+process.env.CONTENT_DIR = contentDir;
+process.env.PREPACKED_DIR = prepackedDir;
+process.env.BUILD_DATA_DIR = buildDataDir;
 
 export const config = {
   port: parseInt(process.env.PORT || '3001', 10),
   adminPassword: process.env.ADMIN_PASSWORD || 'admin',
   sessionSecret: process.env.SESSION_SECRET || 'coursesharing-admin-secret',
-  contentDir: resolveServerRelative(process.env.CONTENT_DIR, '../../content'),
-  prepackedDir: resolveServerRelative(process.env.PREPACKED_DIR, '../../prepacked'),
+  contentDir,
+  prepackedDir,
   buildDataDir,
   stateDir: path.join(buildDataDir, 'state'),
   stateIndexPath: path.join(buildDataDir, 'state', 'index.json'),
