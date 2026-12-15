@@ -11,7 +11,10 @@
     <n-layout>
       <n-layout-header bordered class="top-bar">
         <span class="top-title">CourseSharing Admin</span>
-        <n-button text :loading="updating" @click="handleUpdate">更新站点</n-button>
+        <span v-if="changes.hasPendingChanges" class="pending-hint" title="关闭或刷新页面时会提示保存并触发内容更新">
+          有未更新到站点的更改
+        </span>
+        <n-button text :type="changes.hasPendingChanges ? 'warning' : 'default'" :loading="updating" @click="handleUpdate">更新站点</n-button>
         <n-tooltip>
           <template #trigger>
             <n-button text type="warning" :loading="forceUpdating" @click="handleForceUpdate">
@@ -30,16 +33,18 @@
 </template>
 
 <script setup>
-import { h, computed, ref } from 'vue';
+import { h, computed, ref, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { NLayout, NLayoutSider, NLayoutHeader, NLayoutContent, NMenu, NButton, NTooltip, useMessage } from 'naive-ui';
 import { useAuthStore } from '../stores/auth.js';
+import { useChangesStore } from '../stores/changes.js';
 import api from '../api/index.js';
 import { SpeedometerOutline, BookOutline, DocumentTextOutline } from '@vicons/ionicons5';
 
 const router = useRouter();
 const route = useRoute();
 const auth = useAuthStore();
+const changes = useChangesStore();
 const message = useMessage();
 const updating = ref(false);
 const forceUpdating = ref(false);
@@ -102,6 +107,59 @@ async function handleLogout() {
   }
   auth.logout();
 }
+
+async function syncPendingState() {
+  try {
+    const res = await api.get('/update/check');
+    if (res.data.changed) changes.markDirty();
+    else changes.clearDirty();
+  } catch {
+    // 网络错误时保留本地待更新状态
+  }
+}
+
+function sendUpdateOnUnload() {
+  if (!changes.hasPendingChanges) return;
+  const url = `${import.meta.env.BASE_URL}api/update`;
+  const body = new Blob([JSON.stringify({})], { type: 'application/json' });
+  if (navigator.sendBeacon) {
+    navigator.sendBeacon(url, body);
+  } else {
+    fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      keepalive: true,
+    }).catch(() => {});
+  }
+}
+
+function handleBeforeUnload(event) {
+  if (!changes.hasPendingChanges) return;
+  event.preventDefault();
+  event.returnValue = '';
+  return '';
+}
+
+function handlePageHide() {
+  sendUpdateOnUnload();
+}
+
+let pendingTimer = null;
+
+onMounted(() => {
+  syncPendingState();
+  pendingTimer = setInterval(syncPendingState, 30000);
+  window.addEventListener('beforeunload', handleBeforeUnload);
+  window.addEventListener('pagehide', handlePageHide);
+});
+
+onUnmounted(() => {
+  if (pendingTimer) clearInterval(pendingTimer);
+  window.removeEventListener('beforeunload', handleBeforeUnload);
+  window.removeEventListener('pagehide', handlePageHide);
+});
 </script>
 
 <style scoped>
@@ -121,5 +179,6 @@ async function handleLogout() {
   height: 48px;
 }
 .top-title { font-weight: 500; }
+.pending-hint { color: #f0a020; font-size: 13px; }
 .main-content { padding: 20px; }
 </style>

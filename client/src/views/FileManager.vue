@@ -36,7 +36,7 @@
       v-model:show="showUpload"
       :course-name="courseName"
       :current-path="currentPath"
-      @uploaded="refreshTree"
+      @uploaded="handleUploaded"
     />
 
     <!-- 新建文件夹对话框 -->
@@ -70,10 +70,12 @@ import { NCard, NButton, NSpin, NPopconfirm, NModal, NInput, NSpace, useMessage 
 import FileTree from '../components/FileTree.vue';
 import FileUpload from '../components/FileUpload.vue';
 import api from '../api/index.js';
+import { useChangesStore } from '../stores/changes.js';
 
 const route = useRoute();
 const router = useRouter();
 const message = useMessage();
+const changes = useChangesStore();
 
 const courseName = computed(() => route.params.name);
 const fileTree = ref([]);
@@ -97,6 +99,11 @@ async function refreshTree() {
   } finally {
     loading.value = false;
   }
+}
+
+function handleUploaded() {
+  changes.markDirty();
+  refreshTree();
 }
 
 function handleTreeSelect(item) {

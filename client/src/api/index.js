@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { useAuthStore } from '../stores/auth.js';
+import { useChangesStore } from '../stores/changes.js';
 
 const api = axios.create({
   baseURL: import.meta.env.BASE_URL + 'api',
@@ -7,7 +8,17 @@ const api = axios.create({
 });
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    const method = (res.config.method || 'get').toLowerCase();
+    const url = res.config.url || '';
+    const isMutation = ['post', 'put', 'delete', 'patch'].includes(method);
+    if (isMutation && url.startsWith('/update')) {
+      useChangesStore().clearDirty();
+    } else if (isMutation && !url.startsWith('/auth/')) {
+      useChangesStore().markDirty();
+    }
+    return res;
+  },
   (err) => {
     const requestUrl = err.config?.url || '';
     const isLoginRequest = requestUrl.endsWith('/auth/login');

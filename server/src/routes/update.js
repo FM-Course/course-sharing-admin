@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { runUpdate, getUpdateStatus } from '../services/update.js';
+import { runUpdate, getUpdateStatus, hasAnyChanges } from '../services/update.js';
 
 export const updateRoutes = Router();
 
@@ -28,4 +28,8 @@ updateRoutes.post('/', async (req, res) => {
 
 updateRoutes.get('/status', (req, res) => {
   res.json({ ok: true, ...getUpdateStatus() });
+});
+
+updateRoutes.get('/check', (req, res) => {
+  res.json({ ok: true, changed: hasAnyChanges() });
 });

@@ -21,6 +21,55 @@ let updateState = {
   currentStep: null,
 };
 
+function computeContentMetaFingerprint(contentDir) {
+  const entries = [];
+  const walk = (dirPath, relativePath = '') => {
+    if (!fs.existsSync(dirPath)) return;
+    const items = fs.readdirSync(dirPath, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    for (const item of items) {
+      const fullPath = path.join(dirPath, item.name);
+      const relPath = relativePath ? `${relativePath}/${item.name}` : item.name;
+      if (item.isDirectory()) {
+        entries.push(`d:${relPath}`);
+        walk(fullPath, relPath);
+      } else if (item.isFile()) {
+        const stat = fs.statSync(fullPath);
+        entries.push(`f:${relPath}:${stat.size}:${stat.mtimeMs}`);
+      }
+    }
+  };
+  walk(contentDir);
+  return crypto.createHash('sha256').update(entries.join('|')).digest('hex');
+}
+
+export function hasContentChanged() {
+  const index = readJsonFile(MANIFEST_PATH, null);
+  const storedFingerprint = index?.contentFingerprint;
+  if (!storedFingerprint) return true;
+  const currentFingerprint = computeContentMetaFingerprint(config.contentDir);
+  return storedFingerprint !== currentFingerprint;
+}
+
+export function hasPagesChanged() {
+  const stored = getStoredPagesHash();
+  if (!stored) return true;
+  return getPagesHash() !== stored;
+}
+
+export function hasAnyChanges() {
+  return hasContentChanged() || hasPagesChanged();
+}
+
+function readJsonFile(filePath, fallback = null) {
+  try {
+    if (!fs.existsSync(filePath)) return fallback;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
 function getManifestHash() {
   if (!fs.existsSync(MANIFEST_PATH)) return null;
   return crypto.createHash('md5').update(fs.readFileSync(MANIFEST_PATH)).digest('hex');
@@ -96,7 +145,17 @@ export async function runUpdate({ force = false } = {}) {
     const pagesHash = getPagesHash();
     const storedPagesHash = getStoredPagesHash();
     const pagesChanged = pagesHash !== storedPagesHash;
-    log(`pagesChanged=${pagesChanged} force=${force} oldManifestHash=${!!oldManifestHash}`);
+    const contentChanged = hasContentChanged();
+    log(`pagesChanged=${pagesChanged} contentChanged=${contentChanged} force=${force} oldManifestHash=${!!oldManifestHash}`);
+
+    // 快速路径：内容与页面均无变化时直接跳过完整扫描/构建
+    if (!force && !contentChanged && !pagesChanged) {
+      updateState.running = false;
+      updateState.currentStep = null;
+      updateState.lastResult = { changed: false, message: '内容与页面均未变化，跳过更新' };
+      updateState.lastTime = new Date().toISOString();
+      return updateState.lastResult;
+    }
 
     // Step 1: content:scan
     updateState.currentStep = 'content:scan';
