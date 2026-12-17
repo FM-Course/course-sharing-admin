@@ -35,6 +35,7 @@ export function updatePage(name, content) {
   if (!page) return { error: '页面不存在', status: 404 };
   const filePath = path.join(DOCS_DIR, page.path);
   const beforeContent = fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '';
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, content, 'utf8');
   recordChange({
     action: 'page_updated',
